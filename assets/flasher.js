@@ -18,6 +18,11 @@ const T = {
     failed: (e) => `Hata: ${e}`,
     cancelled: "Port seçilmedi.",
     noPort: "Kart listede yoksa: BOOT düğmesine basılı tutarak USB'yi takın, sonra tekrar deneyin. Veri aktarımı yapan bir USB kablosu kullanın.",
+    reading: "Kart bilgileri okunuyor… (en fazla 15 saniye)",
+    readOk: "Bilgiler okundu. Aşağıdaki bilgileri uygulamaya girin.",
+    readFail: "Bilgiler okunamadı. Kartı çıkarıp takın, birkaç saniye bekleyin ve Bilgileri oku'ya yeniden basın. Kartta ESP STUDIO firmware'i yüklü olmalı.",
+    reselect: "Kart yeniden başladı. Bilgileri okumak için Bilgileri oku'ya basıp kartı yeniden seçin.",
+    copied: "Kopyalandı",
   },
   en: {
     noSerial: "This browser does not support USB serial. Open this page on a computer in Google Chrome or Microsoft Edge (phones and Safari are not supported).",
@@ -34,6 +39,11 @@ const T = {
     failed: (e) => `Error: ${e}`,
     cancelled: "No port was selected.",
     noPort: "If the board is not listed: hold the BOOT button while plugging in USB, then try again. Use a USB cable that carries data.",
+    reading: "Reading board details… (up to 15 seconds)",
+    readOk: "Details read. Enter the details below in the app.",
+    readFail: "The details could not be read. Unplug and replug the board, wait a few seconds and press Read details again. The board must be running ESP STUDIO firmware.",
+    reselect: "The board has restarted. Press Read details and select the board again to read its details.",
+    copied: "Copied",
   },
 };
 const L = T[document.documentElement.lang] || T.en;
@@ -41,7 +51,7 @@ const $ = (id) => document.getElementById(id);
 const MAX = 4 * 1024 * 1024;
 const MODELS = { C3: "ESP32-C3", C6: "ESP32-C6", S2: "ESP32-S2", S3: "ESP32-S3", WROOM: "ESP32" };
 
-let image = null, model = null, chip = null, loader = null, transport = null;
+let image = null, model = null, chip = null, loader = null, transport = null, lastPort = null;
 
 function status(text, kind = "") {
   const el = $("status");
@@ -88,6 +98,7 @@ $("connect").addEventListener("click", async () => {
   let port;
   try { port = await navigator.serial.requestPort(); }
   catch { status(L.cancelled + " " + L.noPort, "warn"); return; }
+  lastPort = port;
   try {
     $("connect").disabled = true;
     status(L.connecting);
@@ -125,6 +136,7 @@ $("flash").addEventListener("click", async () => {
     });
     await loader.after("hard_reset");
     status(L.done, "ok");
+    flashed = true;
   } catch (err) {
     status(L.failed(err.message || err), "error");
   } finally {
@@ -133,9 +145,90 @@ $("flash").addEventListener("click", async () => {
     $("connect").disabled = false;
     refresh();
   }
+  if (flashed) {
+    flashed = false;
+    await sleep(3000); // let the new firmware boot and start its access point
+    try { await showInfo(lastPort); }
+    catch { infoStatus(L.reselect, "warn"); }
+  }
 });
+let flashed = false;
+
+// ---- Reading Wi-Fi name, password and token (firmware INFO command) ----
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function infoStatus(text, kind = "") { const el = $("infoStatus"); el.textContent = text; el.dataset.kind = kind; }
+
+async function readInfo(port) {
+  await port.open({ baudRate: 115200 });
+  // No DTR/RTS toggling: on native USB boards that would reset the chip.
+  try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch {}
+  const writer = port.writable.getWriter();
+  const reader = port.readable.getReader();
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  let line = "", vals = null, pending = null, nextSend = 0;
+  const deadline = Date.now() + 15000;
+  try {
+    while (Date.now() < deadline) {
+      if (Date.now() >= nextSend) { await writer.write(enc.encode("\nINFO\n")); nextSend = Date.now() + 1800; }
+      pending = pending || reader.read();
+      const r = await Promise.race([pending, sleep(300).then(() => null)]);
+      if (!r) continue;
+      pending = null;
+      if (r.done) break;
+      for (const ch of dec.decode(r.value, { stream: true })) {
+        if (ch === "\r") continue;
+        if (ch !== "\n") { if (line.length < 256) line += ch; continue; }
+        const l = line.trim(); line = "";
+        if (l.startsWith("CORE:")) { vals = { core: l.slice(5) }; continue; }
+        if (!vals) continue;
+        const eq = l.indexOf("=");
+        if (eq > 0) vals[l.slice(0, eq).toLowerCase()] = l.slice(eq + 1);
+        if (vals.ssid && vals.pass && /^[0-9A-Fa-f]{32}$/.test(vals.token || "")) return vals;
+      }
+    }
+    throw new Error("INFO timeout");
+  } finally {
+    try { await reader.cancel(); } catch {}
+    reader.releaseLock(); writer.releaseLock();
+    try { await port.close(); } catch {}
+  }
+}
+
+async function showInfo(port) {
+  infoStatus(L.reading);
+  const v = await readInfo(port);
+  $("infoSsid").textContent = v.ssid;
+  $("infoPass").textContent = v.pass;
+  $("infoToken").textContent = v.token;
+  $("infoMeta").textContent = `CORE ${v.core}${v.model ? " • " + v.model : ""}${v.ip ? " • " + v.ip : ""}`;
+  $("info").hidden = false;
+  infoStatus(L.readOk, "ok");
+}
+
+$("readInfo").addEventListener("click", async () => {
+  if (!("serial" in navigator)) { infoStatus(L.noSerial, "error"); return; }
+  if (loader) { try { await transport.disconnect(); } catch {} loader = null; chip = null; refresh(); }
+  let port;
+  try { port = await navigator.serial.requestPort(); }
+  catch { infoStatus(L.cancelled + " " + L.noPort, "warn"); return; }
+  lastPort = port;
+  $("readInfo").disabled = true;
+  try { await showInfo(port); }
+  catch { infoStatus(L.readFail, "error"); }
+  finally { $("readInfo").disabled = false; }
+});
+
+for (const btn of document.querySelectorAll("[data-copy]")) {
+  btn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($(btn.dataset.copy).textContent);
+      const old = btn.textContent; btn.textContent = L.copied; setTimeout(() => (btn.textContent = old), 1500);
+    } catch {}
+  });
+}
 
 if (!("serial" in navigator)) {
   status(L.noSerial, "error");
   $("connect").disabled = true;
+  $("readInfo").disabled = true;
 }

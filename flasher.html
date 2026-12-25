@@ -26,6 +26,12 @@ progress{width:100%;height:12px;accent-color:#92dcff;margin:8px 0 4px}
 details{margin-top:12px}summary{cursor:pointer;color:var(--muted)}
 #log{background:#060b14;border:1px solid var(--line);border-radius:12px;padding:12px;max-height:220px;overflow:auto;font:12px/1.5 ui-monospace,monospace;color:#b9c7dd;white-space:pre-wrap}
 .warnbox{border-left:3px solid #ff9a9a;background:#2c1f2a}
+.info{display:grid;gap:10px;margin-top:12px}.info[hidden]{display:none}
+.info .row{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:center;background:#0d1626;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.info .k{color:var(--muted);font-size:14px}.info .v{font:600 17px/1.4 ui-monospace,monospace;color:#fff;word-break:break-all}
+.info button{background:#18263b;color:#d9edff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;min-height:40px}
+#infoStatus{min-height:24px;font-weight:600;margin:8px 0 0}#infoStatus[data-kind=ok]{color:#a4e4c9}#infoStatus[data-kind=warn]{color:#ffcf8a}#infoStatus[data-kind=error]{color:#ff9a9a}
+@media(max-width:600px){.info .row{grid-template-columns:1fr auto}.info .k{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -63,6 +69,21 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--muted)}
 <progress id="bar" max="100" value="0" aria-label="Yazma ilerlemesi"></progress>
 <p id="status" role="status" aria-live="polite"></p>
 <details><summary>Teknik kayıt</summary><pre id="log"></pre></details>
+</section>
+
+<section class="step">
+<h2><span class="num">4</span>Wi-Fi bilgileri ve token</h2>
+<p>Yazma bitince bilgiler kendiliğinden okunur. Daha sonra da (örneğin tokeni unuttuysanız) kartı takıp <b>Bilgileri oku</b>'ya basabilirsiniz.</p>
+<button id="readInfo" class="btn" type="button">Bilgileri oku</button>
+<p id="infoStatus" role="status" aria-live="polite"></p>
+<div id="info" class="info" hidden>
+<div class="row"><span class="k">Wi-Fi adı</span><span class="v" id="infoSsid"></span><button type="button" data-copy="infoSsid">Kopyala</button></div>
+<div class="row"><span class="k">Wi-Fi şifresi</span><span class="v" id="infoPass"></span><button type="button" data-copy="infoPass">Kopyala</button></div>
+<div class="row"><span class="k">Token</span><span class="v" id="infoToken"></span><button type="button" data-copy="infoToken">Kopyala</button></div>
+<p class="muted" id="infoMeta" style="font-size:13px;margin:0"></p>
+<div class="notice" style="margin:6px 0 0"><b>iPhone'da:</b> 1) Ayarlar → Wi-Fi'dan yukarıdaki ağa şifreyle bağlanın. 2) ESP STUDIO PRO → <b>Cihazlar</b> → cihaz kartındaki dişli simgesi (bağlantı ayarları) → <b>API token</b> alanına tokeni girin ve kaydedin.<br>İpucu: iPhone kamerasını ekrandaki tokene tutun ve metin simgesine dokunun (Canlı Metin); tokeni yazmadan kopyalayabilirsiniz.</div>
+<p class="muted" style="font-size:13px;margin:0">Token, kartınızı kontrol etmenin anahtarıdır; kimseyle paylaşmayın. Bu bilgiler yalnızca bu ekranda gösterilir, hiçbir yere gönderilmez.</p>
+</div>
 </section>
 </div>
 
