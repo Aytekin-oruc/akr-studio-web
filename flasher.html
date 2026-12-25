@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="ESP STUDIO PRO BIN yükleyici: iPhone'dan kaydettiğiniz firmware dosyasını tarayıcıdan ESP32 kartınıza yazın. Kurulum gerekmez.">
+<title>BIN yükleyici | ESP STUDIO PRO | AKR STUDIO</title>
+<link rel="icon" href="assets/akr.png">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.steps{display:grid;gap:16px;margin:28px 0}
+.step{background:linear-gradient(145deg,#1b2a40,#111b2b);border:1px solid #354762;border-radius:20px;padding:22px 24px}
+.step h2{font-size:20px;margin:0 0 10px;display:flex;gap:12px;align-items:center}
+.num{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#92dcff;color:#081625;font-size:15px;font-weight:800;align-items:center;justify-content:center;flex-shrink:0}
+.step p{margin:0 0 12px}
+button.btn{border:0;font:inherit;font-weight:750;cursor:pointer;min-height:44px}
+button.btn:disabled{opacity:.45;cursor:not-allowed}
+input[type=file]{color:var(--muted);font:inherit;max-width:100%}
+input[type=file]::file-selector-button{background:#18263b;color:#d9edff;border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin-right:12px;font:inherit;cursor:pointer}
+label.check{display:flex;gap:10px;align-items:flex-start;color:var(--muted);margin:10px 0;cursor:pointer}
+label.check input{margin-top:6px;width:18px;height:18px}
+progress{width:100%;height:12px;accent-color:#92dcff;margin:8px 0 4px}
+#status{min-height:26px;font-weight:600;margin:8px 0 0}
+#status[data-kind=ok]{color:#a4e4c9}#status[data-kind=warn]{color:#ffcf8a}#status[data-kind=error]{color:#ff9a9a}
+#fileInfo{color:#d9edff;font-size:14px;margin-top:8px;word-break:break-all}
+details{margin-top:12px}summary{cursor:pointer;color:var(--muted)}
+#log{background:#060b14;border:1px solid var(--line);border-radius:12px;padding:12px;max-height:220px;overflow:auto;font:12px/1.5 ui-monospace,monospace;color:#b9c7dd;white-space:pre-wrap}
+.warnbox{border-left:3px solid #ff9a9a;background:#2c1f2a}
+</style>
+</head>
+<body>
+<header><a class="brand" href="index.html"><img src="assets/akr.png" alt="AKR logo">AKR STUDIO</a><nav><a href="index.html">Ana sayfa</a><a href="esp-studio-pro.html">ESP STUDIO PRO</a><a href="flasher.html" aria-current="page">BIN yükleyici</a><a href="support.html">Destek</a><a class="lang" href="en/flasher.html" hreflang="en">EN</a></nav></header>
+<main class="article">
+<div class="eyebrow">ESP STUDIO PRO · Firmware</div>
+<h1>BIN yükleyici</h1>
+<p>iPhone veya iPad doğrudan USB ile firmware yazamaz. ESP STUDIO PRO'da <b>Cihaz ve kurulum → ESP ilk kurulum → Modele özel BIN dosyasını kaydet</b> ile kaydettiğiniz dosyayı bu sayfadan kartınıza yazabilirsiniz. Program kurulmaz; işlem tamamen tarayıcınızda çalışır, dosyanız hiçbir sunucuya gönderilmez.</p>
+<div class="notice">Gerekenler: bilgisayarda <b>Google Chrome</b> veya <b>Microsoft Edge</b>, veri aktarımı yapan bir USB kablosu ve ESP32 kartınız. Telefon tarayıcıları ve Safari desteklemez.</div>
+
+<div class="steps">
+<section class="step">
+<h2><span class="num">1</span>BIN dosyasını seçin</h2>
+<p>Dosyayı iPhone'dan bilgisayara AirDrop, iCloud Drive veya e-posta ile aktarın. Dosya adı modeli belirtir (örneğin <code>ESP_STUDIO_CORE_V153_C3.merged.bin</code>).</p>
+<label for="file" class="muted">Firmware dosyası (.bin)</label><br>
+<input id="file" type="file" accept=".bin,application/octet-stream">
+<div id="fileInfo"></div>
+</section>
+
+<section class="step">
+<h2><span class="num">2</span>Kartı bağlayın</h2>
+<p>Kartı USB ile takın ve <b>Karta bağlan</b>'a basın. Açılan listeden kartın portunu seçin (ESP32-C3 genelde "USB JTAG/serial debug unit" olarak görünür).</p>
+<button id="connect" class="btn" type="button">Karta bağlan</button>
+<div id="mismatch" class="notice warnbox" hidden>
+<p id="mismatchText" style="margin:0 0 8px"></p>
+<label class="check"><input id="override" type="checkbox">Modeli biliyorum, yine de yaz</label>
+</div>
+</section>
+
+<section class="step">
+<h2><span class="num">3</span>Firmware'i yazın</h2>
+<p>Tam 4 MB imaj <b>0x0</b> adresine yazılır ve kartın üzerindeki eski ayarlar (Wi-Fi adı, şifre, token) silinir. Yazma bitince kurulumu uygulamadan yeniden yapın.</p>
+<label class="check"><input id="erase" type="checkbox">Önce tüm flash belleği sil (sorun yaşıyorsanız işaretleyin)</label>
+<button id="flash" class="btn" type="button" disabled>Firmware'i yaz</button>
+<progress id="bar" max="100" value="0" aria-label="Yazma ilerlemesi"></progress>
+<p id="status" role="status" aria-live="polite"></p>
+<details><summary>Teknik kayıt</summary><pre id="log"></pre></details>
+</section>
+</div>
+
+<h2>Sorun giderme</h2>
+<ul>
+<li>Kart listede yoksa: kartın <b>BOOT</b> düğmesine basılı tutarak USB'yi takın, sonra tekrar <b>Karta bağlan</b>'a basın.</li>
+<li>CH340/CP210x çipli kartlarda Windows sürücüsü gerekebilir. ESP32-C3 Super Mini sürücü istemez.</li>
+<li>Bağlantı yazma sırasında koparsa kartı çıkarıp takın ve işlemi baştan yapın; kart USB'den her zaman yeniden yazılabilir.</li>
+<li>Yazma bitti ama ESP-STUDIO ağı görünmüyorsa kartı bir kez çıkarıp takın.</li>
+</ul>
+<p class="muted" style="font-size:13px">Yükleyici, Espressif'in açık kaynaklı <a href="assets/vendor/esptool-js-LICENSE.txt">esptool-js</a> kütüphanesini (Apache 2.0) kullanır. ESP STUDIO PRO bağımsız bir uygulamadır; Espressif ile resmi bir ortaklığı yoktur.</p>
+</main>
+<footer><span>© 2026 AKR STUDIO</span><nav><a href="support.html">İletişim</a><a href="privacy.html">Gizlilik</a><a href="terms.html">Kullanım koşulları</a></nav></footer>
+<script type="module" src="assets/flasher.js"></script>
+</body>
+</html>

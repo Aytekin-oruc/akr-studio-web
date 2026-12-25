@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="ESP STUDIO PRO BIN flasher: write the firmware file you saved on your iPhone to your ESP32 board from the browser. Nothing to install.">
+<title>BIN flasher | ESP STUDIO PRO | AKR STUDIO</title>
+<link rel="icon" href="../assets/akr.png">
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+.steps{display:grid;gap:16px;margin:28px 0}
+.step{background:linear-gradient(145deg,#1b2a40,#111b2b);border:1px solid #354762;border-radius:20px;padding:22px 24px}
+.step h2{font-size:20px;margin:0 0 10px;display:flex;gap:12px;align-items:center}
+.num{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#92dcff;color:#081625;font-size:15px;font-weight:800;align-items:center;justify-content:center;flex-shrink:0}
+.step p{margin:0 0 12px}
+button.btn{border:0;font:inherit;font-weight:750;cursor:pointer;min-height:44px}
+button.btn:disabled{opacity:.45;cursor:not-allowed}
+input[type=file]{color:var(--muted);font:inherit;max-width:100%}
+input[type=file]::file-selector-button{background:#18263b;color:#d9edff;border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin-right:12px;font:inherit;cursor:pointer}
+label.check{display:flex;gap:10px;align-items:flex-start;color:var(--muted);margin:10px 0;cursor:pointer}
+label.check input{margin-top:6px;width:18px;height:18px}
+progress{width:100%;height:12px;accent-color:#92dcff;margin:8px 0 4px}
+#status{min-height:26px;font-weight:600;margin:8px 0 0}
+#status[data-kind=ok]{color:#a4e4c9}#status[data-kind=warn]{color:#ffcf8a}#status[data-kind=error]{color:#ff9a9a}
+#fileInfo{color:#d9edff;font-size:14px;margin-top:8px;word-break:break-all}
+details{margin-top:12px}summary{cursor:pointer;color:var(--muted)}
+#log{background:#060b14;border:1px solid var(--line);border-radius:12px;padding:12px;max-height:220px;overflow:auto;font:12px/1.5 ui-monospace,monospace;color:#b9c7dd;white-space:pre-wrap}
+.warnbox{border-left:3px solid #ff9a9a;background:#2c1f2a}
+</style>
+</head>
+<body>
+<header><a class="brand" href="index.html"><img src="../assets/akr.png" alt="AKR logo">AKR STUDIO</a><nav><a href="index.html">Home</a><a href="esp-studio-pro.html">ESP STUDIO PRO</a><a href="flasher.html" aria-current="page">BIN flasher</a><a href="support.html">Support</a><a class="lang" href="../flasher.html" hreflang="tr">TR</a></nav></header>
+<main class="article">
+<div class="eyebrow">ESP STUDIO PRO · Firmware</div>
+<h1>BIN flasher</h1>
+<p>iPhone and iPad cannot write firmware over USB. Use this page to write the file you saved in ESP STUDIO PRO with <b>Device and setup → ESP initial setup → Save model-specific BIN file</b> to your board. Nothing is installed; everything runs in your browser and your file is never sent to a server.</p>
+<div class="notice">You need: <b>Google Chrome</b> or <b>Microsoft Edge</b> on a computer, a USB cable that carries data, and your ESP32 board. Phone browsers and Safari are not supported.</div>
+
+<div class="steps">
+<section class="step">
+<h2><span class="num">1</span>Choose the BIN file</h2>
+<p>Move the file from your iPhone to the computer with AirDrop, iCloud Drive or email. The file name shows the model (for example <code>ESP_STUDIO_CORE_V153_C3.merged.bin</code>).</p>
+<label for="file" class="muted">Firmware file (.bin)</label><br>
+<input id="file" type="file" accept=".bin,application/octet-stream">
+<div id="fileInfo"></div>
+</section>
+
+<section class="step">
+<h2><span class="num">2</span>Connect the board</h2>
+<p>Plug the board in over USB and press <b>Connect to board</b>. Pick the board's port from the list (ESP32-C3 usually appears as "USB JTAG/serial debug unit").</p>
+<button id="connect" class="btn" type="button">Connect to board</button>
+<div id="mismatch" class="notice warnbox" hidden>
+<p id="mismatchText" style="margin:0 0 8px"></p>
+<label class="check"><input id="override" type="checkbox">I know the model, write anyway</label>
+</div>
+</section>
+
+<section class="step">
+<h2><span class="num">3</span>Write the firmware</h2>
+<p>The full 4 MB image is written at address <b>0x0</b> and the settings stored on the board (Wi-Fi name, password, token) are erased. When it finishes, set the board up again from the app.</p>
+<label class="check"><input id="erase" type="checkbox">Erase the whole flash first (tick this if you have problems)</label>
+<button id="flash" class="btn" type="button" disabled>Write firmware</button>
+<progress id="bar" max="100" value="0" aria-label="Write progress"></progress>
+<p id="status" role="status" aria-live="polite"></p>
+<details><summary>Technical log</summary><pre id="log"></pre></details>
+</section>
+</div>
+
+<h2>Troubleshooting</h2>
+<ul>
+<li>If the board is not listed: hold its <b>BOOT</b> button while plugging in USB, then press <b>Connect to board</b> again.</li>
+<li>Boards with a CH340/CP210x chip may need a Windows driver. The ESP32-C3 Super Mini needs no driver.</li>
+<li>If the connection drops while writing, unplug and replug the board and start again; it can always be rewritten over USB.</li>
+<li>If writing finished but the ESP-STUDIO network does not appear, unplug and replug the board once.</li>
+</ul>
+<p class="muted" style="font-size:13px">The flasher uses Espressif's open-source <a href="../assets/vendor/esptool-js-LICENSE.txt">esptool-js</a> library (Apache 2.0). ESP STUDIO PRO is an independent app and is not officially affiliated with Espressif.</p>
+</main>
+<footer><span>© 2026 AKR STUDIO</span><nav><a href="support.html">Contact</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav></footer>
+<script type="module" src="../assets/flasher.js"></script>
+</body>
+</html>
